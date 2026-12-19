@@ -1,0 +1,569 @@
+<title>GA1 S84 Runbook</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+/* Layout: one narrow reading column, phases as collapsible blocks, commands in copyable slabs.
+   Palette: ink-blue neutrals, one signal teal for actions, amber for "expect", red for "if it fails". */
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --ink:#18222d; --muted:#5a6876; --line:#d5dce3;
+  --signal:#0b6e75; --signal-soft:#dceff0; --expect:#7a5200; --expect-soft:#fbf0d6;
+  --fail:#a12a2a; --fail-soft:#f8e1e1; --code-bg:#0f1b26; --code-ink:#dfe9f2;
+  --font-display:"Fraunces",Georgia,serif; --font-body:"IBM Plex Sans",system-ui,sans-serif; --font-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e161e; --panel:#15202b; --ink:#e4ebf1; --muted:#97a6b4; --line:#2a3947;
+  --signal:#4fc3cb; --signal-soft:#12343a; --expect:#f0c46a; --expect-soft:#3a2e10;
+  --fail:#f19a9a; --fail-soft:#3b1b1b; --code-bg:#080f16; --code-ink:#dfe9f2; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e161e; --panel:#15202b; --ink:#e4ebf1; --muted:#97a6b4; --line:#2a3947;
+  --signal:#4fc3cb; --signal-soft:#12343a; --expect:#f0c46a; --expect-soft:#3a2e10;
+  --fail:#f19a9a; --fail-soft:#3b1b1b; --code-bg:#080f16; --code-ink:#dfe9f2; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55;
+  padding-block:24px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto}
+h1{font-family:var(--font-display);font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 20px}
+h2{font-family:var(--font-display);font-size:1.35rem;margin:0;text-wrap:balance}
+h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:22px 0 8px}
+p{margin:8px 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:0 0 14px}
+.rules li{margin:4px 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+.tw{overflow-x:auto;margin:8px 0}
+th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+td.m,.m{font-family:var(--font-mono);font-size:.86rem}
+details.phase{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin:0 0 12px}
+details.phase>summary{cursor:pointer;list-style:none;padding:14px 18px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+details.phase>summary::-webkit-details-marker{display:none}
+.tag{font-family:var(--font-mono);font-size:.78rem;background:var(--signal-soft);color:var(--signal);border-radius:5px;padding:2px 8px;white-space:nowrap}
+.day{font-size:.82rem;color:var(--muted);margin-left:auto}
+.prog{font-family:var(--font-mono);font-size:.78rem;color:var(--muted)}
+.body{padding:0 18px 16px;border-top:1px solid var(--line)}
+ol.steps{list-style:none;padding:0;margin:12px 0 0;counter-reset:s}
+ol.steps>li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:6px 10px;margin:0 0 14px}
+ol.steps>li>input{margin-top:5px;width:18px;height:18px;accent-color:var(--signal)}
+ol.steps>li>div{min-width:0}
+.t{font-weight:600}
+.cmd{position:relative;background:var(--code-bg);color:var(--code-ink);border-radius:8px;margin:8px 0}
+.cmd pre{margin:0;padding:12px 78px 12px 14px;overflow-x:auto;font-family:var(--font-mono);font-size:.86rem;line-height:1.5;white-space:pre}
+.cmd button{position:absolute;top:8px;right:8px;font:500 .75rem var(--font-body);background:var(--signal);color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer}
+.cmd button:focus-visible,summary:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.cmd .where{position:absolute;top:-9px;left:12px;font:500 .68rem var(--font-mono);background:var(--signal);color:#fff;padding:1px 8px;border-radius:4px;letter-spacing:.04em}
+.note{border-left:3px solid var(--line);padding:2px 0 2px 12px;margin:8px 0;color:var(--muted)}
+.exp{background:var(--expect-soft);color:var(--expect);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:.93rem}
+.exp b,.bad b{letter-spacing:.04em;font-size:.72rem;text-transform:uppercase}
+.bad{background:var(--fail-soft);color:var(--fail);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:.93rem}
+.shot{display:inline-block;font-family:var(--font-mono);font-size:.76rem;background:var(--signal);color:#fff;border-radius:5px;padding:1px 8px;margin-top:2px}
+code{font-family:var(--font-mono);font-size:.88em;background:var(--signal-soft);color:var(--ink);padding:1px 5px;border-radius:4px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.bar button{font:500 .85rem var(--font-body);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer}
+.total{font-family:var(--font-mono);font-size:.85rem;color:var(--muted);margin-left:auto}
+</style>
+
+<div class="wrap">
+<h1>GA1 runbook, allocation code S = 84</h1>
+<p class="sub">Four VyOS routers with IS-IS, Ubuntu with OpenDaylight, one BGP session, one link-failure test. Work top to bottom. Tick each step as you go; ticks are remembered in this browser.</p>
+
+<div class="bar">
+  <button id="openAll" type="button">Open all phases</button>
+  <button id="closeAll" type="button">Close all phases</button>
+  <button id="resetAll" type="button">Clear ticks</button>
+  <span class="total" id="total"></span>
+</div>
+
+<div class="panel">
+<h3 style="margin-top:0">Your four days</h3>
+<div class="tw"><table>
+<tr><th>Day</th><th>Finish</th></tr>
+<tr><td>Mon 2 Nov</td><td>Phases 1 to 5: management network, routers configured, IS-IS verified</td></tr>
+<tr><td>Tue 3 Nov</td><td>Phases 6 to 8: Ubuntu on 192.168.84.x, OpenDaylight, BGP Established, prefix in ODL</td></tr>
+<tr><td>Wed 4 Nov</td><td>Phases 9 and 10: link-failure test with before/during/after evidence, RAM evidence. Phase 11 (SNMP) only if all of this works.</td></tr>
+<tr><td>Thu 5 Nov</td><td>Phase 12 report. Rehearse the demo once (phase 13).</td></tr>
+<tr><td>Fri 6 Nov</td><td>Live demo and submission. Confirm the report deadline with your lecturer.</td></tr>
+</table></div>
+</div>
+
+<div class="panel">
+<h3 style="margin-top:0">Rules that save you time</h3>
+<ol class="rules">
+<li>Configure <b>one router at a time</b>. Only the router you are working on should be on a screen you type in.</li>
+<li>In VyOS: <code>commit</code> applies, <code>save</code> keeps it after a reboot. If <code>commit</code> prints an error, stop and photograph it. Do not type <code>save</code> after a failed commit.</li>
+<li>Take a screenshot at every <span class="shot">FIG</span> mark. Windows key + Shift + S, then paste into a folder document called <code>Evidence</code> straight away.</li>
+<li>Paste router configs in groups of about 5 lines if lines go missing. Right-click pastes in most consoles.</li>
+<li>Never copy results from this page into your report. Every number in the report must come from your own screen.</li>
+</ol>
+</div>
+
+<!-- ============ PHASE 1 ============ -->
+<details class="phase" open data-phase="1"><summary><span class="tag">PHASE 1</span><h2>Management network on 192.168.84.0/24</h2><span class="day">Mon</span><span class="prog"></span></summary><div class="body">
+<p>The brief requires a host-only management LAN of <code>192.168.S.0/24</code>. Your old labs used 192.168.34.x, so this changes first, before any router is configured. A router that restarts after this change can come back with different interface names, so doing it now avoids that.</p>
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">Close GNS3 and power off both virtual machines.</span> Close GNS3. In VirtualBox, right-click <b>GNS3 VM</b>, Close, Power Off. Do the same for the Ubuntu VM if it is running.</div></li>
+<li><input type="checkbox"><div><span class="t">Find which host-only network each VM uses.</span> In VirtualBox select a VM, Settings, Network, look at Adapter 2 (and 3). Note the host-only network name for the GNS3 VM and for Ubuntu.
+<div class="note">If the two VMs use different host-only networks, stop and tell me before changing anything.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Set the host-only network to 192.168.84.1.</span> VirtualBox, Tools, Network (older versions: File, Host Network Manager). Select the shared host-only network and set:
+<div class="tw"><table><tr><th>Setting</th><th>Value</th></tr>
+<tr><td>IPv4 Address</td><td class="m">192.168.84.1</td></tr>
+<tr><td>IPv4 Mask</td><td class="m">255.255.255.0</td></tr>
+<tr><td>DHCP Server</td><td>On, lower bound <span class="m">192.168.84.100</span>, upper bound <span class="m">192.168.84.200</span> (keeps .10 and .11 free)</td></tr></table></div>
+Click Apply.</div></li>
+<li><input type="checkbox"><div><span class="t">Allow the lab traffic on the GNS3 VM adapter.</span> GNS3 VM, Settings, Network, the host-only adapter, Advanced, Promiscuous Mode: <b>Allow All</b>.</div></li>
+<li><input type="checkbox"><div><span class="t">Take the VirtualBox evidence.</span> Open Settings, System for each VM and screenshot the memory and CPU. Open Settings, Network and screenshot the adapters. <span class="shot">FIG E02</span>
+<div class="exp"><b>Expect</b> GNS3 VM about 5 to 6 GB with 2 to 4 CPUs. Ubuntu 4 GB with 2 CPUs, adapter 1 NAT, adapter 2 host-only.</div></div></li>
+</ol>
+</div></details>
+
+<!-- ============ PHASE 2 ============ -->
+<details class="phase" data-phase="2"><summary><span class="tag">PHASE 2</span><h2>Start GNS3 and check the topology</h2><span class="day">Mon</span><span class="prog"></span></summary><div class="body">
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">Start GNS3.</span> Wait until Servers Summary shows the GNS3 VM green. <span class="shot">FIG E03</span>
+<div class="bad"><b>If it says another copy is running</b> Check the taskbar and the hidden icons (^). Then open Task Manager (Ctrl+Shift+Esc) and end any GNS3 or gns3server task.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Check every cable against this table.</span> Turn on interface labels in the toolbar and compare.
+<div class="tw"><table>
+<tr><th>Link</th><th>Subnet</th><th>Ends</th></tr>
+<tr><td>R1 eth0 to R2 eth0</td><td class="m">10.84.0.0/30</td><td class="m">.1 and .2</td></tr>
+<tr><td>R2 eth1 to R3 eth0</td><td class="m">10.84.0.4/30</td><td class="m">.5 and .6</td></tr>
+<tr><td>R3 eth1 to R4 eth0</td><td class="m">10.84.0.8/30</td><td class="m">.9 and .10</td></tr>
+<tr><td>R4 eth1 to R1 eth1</td><td class="m">10.84.0.12/30</td><td class="m">.13 and .14</td></tr>
+<tr><td>R1 eth2 to R3 eth2</td><td class="m">10.84.0.16/30</td><td class="m">.17 and .18</td></tr>
+<tr><td>R1 eth3 to Cloud</td><td class="m">192.168.84.0/24</td><td class="m">R1 .11, Ubuntu .10</td></tr>
+</table></div>
+Loopbacks: R1 10.84.0.201/32, R2 .202/32, R3 .203/32, R4 .204/32.</div></li>
+<li><input type="checkbox"><div><span class="t">Check the Cloud node.</span> Right-click Cloud, Configure, Ethernet interfaces. It must use the GNS3 VM's host-only interface. Confirm by comparing the interface's IP with the GNS3 VM console banner. Do not assume it is eth0.</div></li>
+<li><input type="checkbox"><div><span class="t">Label the drawing.</span> Use the Add a note tool (the T icon) to write each subnet next to its cable, and each loopback next to its router. Save the project (Ctrl+S). <span class="shot">FIG 2</span></div></li>
+</ol>
+</div></details>
+
+<!-- ============ PHASE 3 ============ -->
+<details class="phase" data-phase="3"><summary><span class="tag">PHASE 3</span><h2>Prepare each router (clean old labs)</h2><span class="day">Mon</span><span class="prog"></span></summary><div class="body">
+<p>R1, R2 and R3 still hold the old OSPF and 34.x settings. R4 is new. Do these steps on one router at a time, then go to phase 4 for that router before moving on. Start with R1. Right-click, Start. Wait about 2 minutes. Double-click to open the console. Log in as <code>vyos</code>.</p>
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">Look at the interface names.</span>
+<div class="cmd"><span class="where">ROUTER</span><pre>show interfaces</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> names <span class="m">eth0</span> to at least <span class="m">eth3</span>, all listed.</div>
+<div class="bad"><b>If names are e2, e3, e4... instead</b> (this happened on R3 after a reboot) rename them. Run <code>ip -br link</code> first and match each interface to its cable by MAC. Then, for each one:
+<div class="cmd"><pre>sudo ip link set e2 name eth0
+sudo ip link set e3 name eth1
+sudo ip link set e4 name eth2
+sudo ip link set e5 name eth3</pre><button type="button">Copy</button></div>
+Adjust the numbers to what you see. If you are unsure, send me the output of <code>show interfaces</code>.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Remove the old settings</span> (R1, R2, R3 only). <b>Nothing to delete</b> messages are harmless.
+<div class="cmd"><span class="where">ROUTER</span><pre>configure
+delete protocols ospf
+delete protocols bgp
+delete protocols static
+delete interfaces ethernet eth0 address
+delete interfaces ethernet eth1 address
+delete interfaces ethernet eth2 address
+delete interfaces ethernet eth3 address
+delete interfaces loopback lo address
+commit
+show configuration commands | match address
+exit</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> no address lines left, other than perhaps the management address on a different interface.</div></div></li>
+</ol>
+</div></details>
+
+<!-- ============ PHASE 4 ============ -->
+<details class="phase" data-phase="4"><summary><span class="tag">PHASE 4</span><h2>Configure the four routers</h2><span class="day">Mon</span><span class="prog"></span></summary><div class="body">
+<p>Paste only the block for the router whose console you are in. Check the prompt says that router's name only after the first <code>commit</code>. Each block ends with <code>commit</code> and <code>save</code>.</p>
+<div class="bad"><b>If commit fails</b> Photograph the error. A VyOS release difference can change command syntax. Troubleshoot the exact error before continuing. Do not run <code>save</code>.</div>
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">R1</span>
+<div class="cmd"><span class="where">R1</span><pre>configure
+set system host-name R1
+set interfaces ethernet eth0 address '10.84.0.1/30'
+set interfaces ethernet eth1 address '10.84.0.14/30'
+set interfaces ethernet eth2 address '10.84.0.17/30'
+set interfaces ethernet eth3 address '192.168.84.11/24'
+set interfaces loopback lo address '10.84.0.201/32'
+set protocols isis net '49.0084.0000.0000.0001.00'
+set protocols isis level 'level-2'
+set protocols isis metric-style 'wide'
+set protocols isis interface lo passive
+set protocols isis interface eth0 network point-to-point
+set protocols isis interface eth1 network point-to-point
+set protocols isis interface eth2 network point-to-point
+commit
+save
+exit</pre><button type="button">Copy</button></div>
+<div class="note">eth3 is deliberately left out of IS-IS. It is the management link, not part of the core.</div></div></li>
+<li><input type="checkbox"><div><span class="t">R2</span>
+<div class="cmd"><span class="where">R2</span><pre>configure
+set system host-name R2
+set interfaces ethernet eth0 address '10.84.0.2/30'
+set interfaces ethernet eth1 address '10.84.0.5/30'
+set interfaces loopback lo address '10.84.0.202/32'
+set protocols isis net '49.0084.0000.0000.0002.00'
+set protocols isis level 'level-2'
+set protocols isis metric-style 'wide'
+set protocols isis interface lo passive
+set protocols isis interface eth0 network point-to-point
+set protocols isis interface eth1 network point-to-point
+commit
+save
+exit</pre><button type="button">Copy</button></div></div></li>
+<li><input type="checkbox"><div><span class="t">R3</span>
+<div class="cmd"><span class="where">R3</span><pre>configure
+set system host-name R3
+set interfaces ethernet eth0 address '10.84.0.6/30'
+set interfaces ethernet eth1 address '10.84.0.9/30'
+set interfaces ethernet eth2 address '10.84.0.18/30'
+set interfaces loopback lo address '10.84.0.203/32'
+set protocols isis net '49.0084.0000.0000.0003.00'
+set protocols isis level 'level-2'
+set protocols isis metric-style 'wide'
+set protocols isis interface lo passive
+set protocols isis interface eth0 network point-to-point
+set protocols isis interface eth1 network point-to-point
+set protocols isis interface eth2 network point-to-point
+commit
+save
+exit</pre><button type="button">Copy</button></div></div></li>
+<li><input type="checkbox"><div><span class="t">R4</span>
+<div class="cmd"><span class="where">R4</span><pre>configure
+set system host-name R4
+set interfaces ethernet eth0 address '10.84.0.10/30'
+set interfaces ethernet eth1 address '10.84.0.13/30'
+set interfaces loopback lo address '10.84.0.204/32'
+set protocols isis net '49.0084.0000.0000.0004.00'
+set protocols isis level 'level-2'
+set protocols isis metric-style 'wide'
+set protocols isis interface lo passive
+set protocols isis interface eth0 network point-to-point
+set protocols isis interface eth1 network point-to-point
+commit
+save
+exit</pre><button type="button">Copy</button></div></div></li>
+<li><input type="checkbox"><div><span class="t">Save each router's configuration as evidence.</span> On each router run the command below and screenshot it (or copy the text into a file named R1.txt, R2.txt and so on). <span class="shot">FIG E06</span>
+<div class="cmd"><span class="where">ROUTER</span><pre>show configuration commands</pre><button type="button">Copy</button></div></div></li>
+</ol>
+</div></details>
+
+<!-- ============ PHASE 5 ============ -->
+<details class="phase" data-phase="5"><summary><span class="tag">PHASE 5</span><h2>Verify IS-IS and reachability</h2><span class="day">Mon</span><span class="prog"></span></summary><div class="body">
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">Neighbours, on every router.</span>
+<div class="cmd"><span class="where">ROUTER</span><pre>show isis neighbor
+show ip route isis</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> neighbours in state <span class="m">Up</span>: R1 has 3, R2 has 2, R3 has 3, R4 has 2. The route table lists the other three loopbacks as IS-IS routes.</div>
+<div class="bad"><b>If a neighbour is missing</b> Check, in order: cable endpoints, interface addresses, that the interface is listed under <code>protocols isis</code>, and that each router's NET is different.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Direct links, from R1.</span>
+<div class="cmd"><span class="where">R1</span><pre>ping 10.84.0.2 count 3
+ping 10.84.0.13 count 3
+ping 10.84.0.18 count 3</pre><button type="button">Copy</button></div>
+<div class="note">Without <code>count</code> a router ping never stops. Press Ctrl+C if that happens.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Loopback matrix.</span> Run each router's block on that router, and record success or loss in a 4 by 4 table.
+<div class="cmd"><span class="where">R1</span><pre>ping 10.84.0.202 source-address 10.84.0.201 count 3
+ping 10.84.0.203 source-address 10.84.0.201 count 3
+ping 10.84.0.204 source-address 10.84.0.201 count 3</pre><button type="button">Copy</button></div>
+<div class="cmd"><span class="where">R2</span><pre>ping 10.84.0.201 source-address 10.84.0.202 count 3
+ping 10.84.0.203 source-address 10.84.0.202 count 3
+ping 10.84.0.204 source-address 10.84.0.202 count 3</pre><button type="button">Copy</button></div>
+<div class="cmd"><span class="where">R3</span><pre>ping 10.84.0.201 source-address 10.84.0.203 count 3
+ping 10.84.0.202 source-address 10.84.0.203 count 3
+ping 10.84.0.204 source-address 10.84.0.203 count 3</pre><button type="button">Copy</button></div>
+<div class="cmd"><span class="where">R4</span><pre>ping 10.84.0.201 source-address 10.84.0.204 count 3
+ping 10.84.0.202 source-address 10.84.0.204 count 3
+ping 10.84.0.203 source-address 10.84.0.204 count 3</pre><button type="button">Copy</button></div>
+<span class="shot">FIG 3</span></div></li>
+<li><input type="checkbox"><div><span class="t">Record the path you will break later.</span>
+<div class="cmd"><span class="where">R1</span><pre>show ip route 10.84.0.203
+traceroute 10.84.0.203</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> the direct R1 to R3 link (through eth2) is the preferred path, one hop. Write down what you see; do not assume it.</div></div></li>
+</ol>
+</div></details>
+
+<!-- ============ PHASE 6 ============ -->
+<details class="phase" data-phase="6"><summary><span class="tag">PHASE 6</span><h2>Ubuntu on 192.168.84.10</h2><span class="day">Tue</span><span class="prog"></span></summary><div class="body">
+<p>Start the Ubuntu VM and log in as <code>mashia</code> (a Solar-PuTTY session is easiest). Enter the plain address <code>192.168.84.10</code> in Solar-PuTTY and the user name when asked.</p>
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">Look at the interfaces.</span>
+<div class="cmd"><span class="where">UBUNTU</span><pre>ip -br address</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> <span class="m">enp0s3</span> on 10.0.2.x (NAT) and <span class="m">enp0s8</span> as the host-only one. Confirm your names.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Replace the old management address.</span> Type each line, press Enter, and enter your password when sudo asks (nothing shows as you type).
+<div class="cmd"><span class="where">UBUNTU</span><pre>sudo netplan set ethernets.enp0s8.addresses=null
+sudo netplan set 'ethernets.enp0s8.addresses=[192.168.84.10/24]'
+sudo netplan apply
+ip -br address</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> <span class="m">enp0s8</span> shows <span class="m">192.168.84.10/24</span> and no 192.168.34.x.</div>
+<div class="bad"><b>If the old 34.x address is still there</b> send me the output of <code>sudo cat /etc/netplan/*.yaml</code>.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Check the path to R1.</span> R1 must be running, with phase 4 done.
+<div class="cmd"><span class="where">UBUNTU</span><pre>ping -c 4 192.168.84.11</pre><button type="button">Copy</button></div>
+<div class="cmd"><span class="where">R1</span><pre>ping 192.168.84.10 count 4
+show interfaces ethernet eth3</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> 4 of 4 replies both ways, and eth3 shows 192.168.84.11/24 with state u/u. <span class="shot">FIG 5a</span></div>
+<div class="bad"><b>If a ping fails</b> Check, in order: R1 eth3 address, the Cloud node uses the GNS3 VM's host-only interface, promiscuous mode is Allow All, both VMs are on the same host-only network.</div></div></li>
+</ol>
+</div></details>
+
+<!-- ============ PHASE 7 ============ -->
+<details class="phase" data-phase="7"><summary><span class="tag">PHASE 7</span><h2>OpenDaylight and RESTCONF</h2><span class="day">Tue</span><span class="prog"></span></summary><div class="body">
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">Start Karaf in the background.</span>
+<div class="cmd"><span class="where">UBUNTU</span><pre>cd ~/opendaylight-0.20.3
+./bin/start</pre><button type="button">Copy</button></div>
+Wait 2 to 3 minutes. Then open the Karaf prompt and check the features:
+<div class="cmd"><span class="where">UBUNTU</span><pre>./bin/client</pre><button type="button">Copy</button></div>
+<div class="cmd"><span class="where">KARAF</span><pre>feature:list -i | grep restconf
+feature:list -i | grep bgp
+logout</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> <span class="m">odl-restconf</span> and <span class="m">odl-bgpcep-bgp</span> listed as installed. <span class="shot">FIG E09</span></div>
+<div class="bad"><b>If the feature list is empty</b> ("No repositories available") stop Karaf with <code>./bin/stop</code>, run <code>mv data data.old</code>, then <code>./bin/start</code> and install the features again with <code>feature:install odl-restconf odl-bgpcep-bgp</code>.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Set up the shell variables.</span> They only last in this one terminal tab. Repeat this in every new tab.
+<div class="cmd"><span class="where">UBUNTU</span><pre>mkdir -p ~/bgp-lab && cd ~/bgp-lab
+export ODL='http://192.168.84.10:8181'
+export AUTH='admin:admin'</pre><button type="button">Copy</button></div></div></li>
+<li><input type="checkbox"><div><span class="t">Prove RESTCONF answers.</span>
+<div class="cmd"><span class="where">UBUNTU</span><pre>sudo ss -ltnp | grep ':8181'
+curl -i -u "$AUTH" -H 'Accept: application/yang-data+json' "$ODL/rests/data?content=config" | head -20</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> a LISTEN line on 8181, then <span class="m">HTTP/1.1 200 OK</span> and some JSON. <span class="shot">FIG E09b</span></div></div></li>
+<li><input type="checkbox"><div><span class="t">Update the saved BGP files to the 84 addresses.</span>
+<div class="cmd"><span class="where">UBUNTU</span><pre>cd ~/bgp-lab
+sed -i 's/192\.168\.34\./192.168.84./g' bgp-instance.xml r1-neighbor.xml
+grep -n '192.168' bgp-instance.xml r1-neighbor.xml</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> router-id <span class="m">192.168.84.10</span> and neighbour address <span class="m">192.168.84.11</span>, no 34.x left.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Remove the old BGP instance, then create the new one.</span> The old one used the 34.x router-id. Deleting it also removes its neighbour. Expect <b>204</b> from the delete, and <b>201</b> from each create.
+<div class="cmd"><span class="where">UBUNTU</span><pre>curl -i -u "$AUTH" -X DELETE "$ODL/rests/data/openconfig-network-instance:network-instances/network-instance=global-bgp/protocols/protocol=openconfig-policy-types:BGP,bgp-to-r1"</pre><button type="button">Copy</button></div>
+<div class="cmd"><span class="where">UBUNTU</span><pre>curl -i -u "$AUTH" -X POST -H 'Content-Type: application/yang-data+xml' --data-binary @bgp-instance.xml "$ODL/rests/data/openconfig-network-instance:network-instances/network-instance=global-bgp/protocols"</pre><button type="button">Copy</button></div>
+<div class="cmd"><span class="where">UBUNTU</span><pre>curl -i -u "$AUTH" -X POST -H 'Content-Type: application/yang-data+xml' --data-binary @r1-neighbor.xml "$ODL/rests/data/openconfig-network-instance:network-instances/network-instance=global-bgp/openconfig-network-instance:protocols/protocol=openconfig-policy-types:BGP,bgp-to-r1/bgp-openconfig-extensions:bgp/neighbors"</pre><button type="button">Copy</button></div>
+<div class="note">If a delete gives 404, the instance was not there. Carry on. If a create gives 409, the object exists: do not assume it is correct. GET it and compare the values with your file.</div>
+<div class="bad"><b>If you get a stuck <code>&gt;</code> prompt</b> a quote was left open. Press Ctrl+C, run <code>clear</code> and paste the line again.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Check ODL is listening for BGP on 1790.</span>
+<div class="cmd"><span class="where">UBUNTU</span><pre>sudo ss -ltnp | grep ':1790'</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> a LISTEN line on port 1790 with <span class="m">java</span>. <span class="shot">FIG E13a</span></div>
+<div class="bad"><b>If nothing shows</b> (this happened before: a start-up timing fault in <code>bgp-rib-impl</code>) restart those bundles. List them first, then restart the ids you see:
+<div class="cmd"><pre>./bin/client
+bundle:list | grep -i -E 'bgp-rib-impl|bgp-peer-acceptor|bgp-openconfig'
+bundle:restart &lt;id&gt;
+logout</pre><button type="button">Copy</button></div>
+Then check port 1790 again. Last time the ids were 347 and 345, but yours may differ.</div></div></li>
+</ol>
+</div></details>
+
+<!-- ============ PHASE 8 ============ -->
+<details class="phase" data-phase="8"><summary><span class="tag">PHASE 8</span><h2>BGP: R1 to OpenDaylight</h2><span class="day">Tue</span><span class="prog"></span></summary><div class="body">
+<p>R1 starts the TCP connection to port 1790. ODL waits (passive). Both are AS 65002, so this is iBGP.</p>
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">Configure BGP on R1.</span>
+<div class="cmd"><span class="where">R1</span><pre>configure
+set protocols bgp system-as '65002'
+set protocols bgp parameters router-id '10.84.0.201'
+set protocols bgp neighbor 192.168.84.10 remote-as '65002'
+set protocols bgp neighbor 192.168.84.10 port '1790'
+set protocols bgp neighbor 192.168.84.10 address-family ipv4-unicast
+set protocols bgp address-family ipv4-unicast network '10.84.0.201/32'
+commit
+save
+exit</pre><button type="button">Copy</button></div>
+Wait about 30 seconds.</div></li>
+<li><input type="checkbox"><div><span class="t">Check the session on R1.</span>
+<div class="cmd"><span class="where">R1</span><pre>show ip bgp summary
+show ip bgp neighbors 192.168.84.10
+show ip bgp</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> in the summary, a <b>number</b> (0 is normal) in the last column for 192.168.84.10, not Active, Connect or Idle. In the neighbour detail: <span class="m">BGP state = Established</span> and foreign port 1790. In the table: <span class="m">10.84.0.201/32</span>. <span class="shot">FIG 5b</span></div>
+<div class="bad"><b>If it stays Active or Connect</b> Check phase 6 pings, phase 7 port 1790, and <code>show configuration commands | match bgp</code> on R1. In the Karaf log (<code>./bin/client</code>, then <code>log:tail</code>) look for an AS mismatch.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Check the TCP session on Ubuntu.</span>
+<div class="cmd"><span class="where">UBUNTU</span><pre>sudo ss -tnp | grep ':1790'</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> <span class="m">ESTAB</span> between 192.168.84.10:1790 and 192.168.84.11:some-port. <span class="shot">FIG 5c</span></div></div></li>
+<li><input type="checkbox"><div><span class="t">Find the route inside ODL's RIB.</span> Check <code>jq --version</code> first; if it is missing, run <code>sudo apt install -y jq</code>.
+<div class="cmd"><span class="where">UBUNTU</span><pre>curl -s -u "$AUTH" -H 'Accept: application/yang-data+json' "$ODL/rests/data/bgp-rib:bgp-rib/rib=bgp-to-r1?content=nonconfig" | jq . | grep -n -E 'peer-id|10.84.0.201/32|adj-rib-in|effective-rib-in|loc-rib'</pre><button type="button">Copy</button></div>
+<div class="exp"><b>Expect</b> <span class="m">"peer-id": "bgp://192.168.84.11"</span> and the prefix <span class="m">10.84.0.201/32</span> under adj-rib-in, effective-rib-in and loc-rib. <span class="shot">FIG E14</span></div>
+<div class="bad"><b>If Established but no prefix</b> run <code>show ip route 10.84.0.201</code> on R1 (the loopback must exist) and check the network line was committed.</div></div></li>
+</ol>
+</div></details>
+
+<!-- ============ PHASE 9 ============ -->
+<details class="phase" data-phase="9"><summary><span class="tag">PHASE 9</span><h2>Controlled link-failure test</h2><span class="day">Wed</span><span class="prog"></span></summary><div class="body">
+<p><b>Link to break:</b> R1 eth2 to R3 eth2 (10.84.0.16/30), the diagonal. Do not run <code>save</code> while the link is down. You need two router consoles: the ping runs on R3, the commands run on R1.</p>
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">Write your prediction first, in your own words.</span> Before touching anything, write 2 to 3 sentences: which path R1 uses to reach 10.84.0.203 now, which path(s) it should use after the diagonal fails, whether the BGP session to ODL should survive and why, and roughly how long recovery should take.
+<div class="note">Think about: the other two paths are R1 to R2 to R3 and R1 to R4 to R3. They may have equal cost, so more than one route can be installed. Do not claim which one wins before you see it.</div></div></li>
+<li><input type="checkbox"><div><span class="t">BEFORE: collect evidence.</span>
+<div class="cmd"><span class="where">R1</span><pre>show isis neighbor
+show ip route 10.84.0.203
+traceroute 10.84.0.203
+show ip bgp summary</pre><button type="button">Copy</button></div>
+<span class="shot">FIG 4 BEFORE</span></div></li>
+<li><input type="checkbox"><div><span class="t">Start a continuous ping on R3.</span> Leave it running. Note the time and the sequence numbers.
+<div class="cmd"><span class="where">R3</span><pre>ping 10.84.0.201 source-address 10.84.0.203</pre><button type="button">Copy</button></div></div></li>
+<li><input type="checkbox"><div><span class="t">Break the link on R1.</span> Note the clock time when you press Enter after <code>commit</code>.
+<div class="cmd"><span class="where">R1</span><pre>configure
+set interfaces ethernet eth2 disable
+commit
+exit</pre><button type="button">Copy</button></div></div></li>
+<li><input type="checkbox"><div><span class="t">DURING: collect evidence.</span> Run these straight away, then again after 30 and 60 seconds.
+<div class="cmd"><span class="where">R1</span><pre>show isis neighbor
+show ip route 10.84.0.203
+traceroute 10.84.0.203
+show ip bgp summary</pre><button type="button">Copy</button></div>
+Watch the ping on R3. Write down which sequence numbers were missing, if any, and about how long. <span class="shot">FIG 4 DURING</span>
+<div class="exp"><b>Expect</b> the R3 neighbour is gone from R1, the route now goes through R2 or R4 (or both), and BGP to ODL stays Established because eth3 is untouched. A short gap in the ping is possible: one end may take up to the IS-IS hold time (about 30 seconds by default) to notice. If you see no loss, say so honestly and mention how often you sampled.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Restore the link.</span>
+<div class="cmd"><span class="where">R1</span><pre>configure
+delete interfaces ethernet eth2 disable
+commit
+save
+exit</pre><button type="button">Copy</button></div></div></li>
+<li><input type="checkbox"><div><span class="t">AFTER: collect evidence.</span> Wait about a minute, repeat the same four commands, then stop the ping on R3 with Ctrl+C and screenshot its summary (packets sent, received, loss). <span class="shot">FIG 4 AFTER</span>
+<div class="exp"><b>Expect</b> three neighbours on R1 again, and the direct route through eth2 preferred again.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Repeat twice more if you have time.</span> Three runs is much stronger evidence than one. Keep each run's numbers.</div></li>
+</ol>
+</div></details>
+
+<!-- ============ PHASE 10 ============ -->
+<details class="phase" data-phase="10"><summary><span class="tag">PHASE 10</span><h2>Resource and persistence evidence</h2><span class="day">Wed</span><span class="prog"></span></summary><div class="body">
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">Everything running, then measure.</span> With all four routers, the GNS3 VM, the Ubuntu VM and Karaf running, open Task Manager, Performance, Memory. Screenshot it. Then open the Details or Processes tab and screenshot the VirtualBox entries. <span class="shot">FIG E01</span>
+<div class="note">The brief's 16 GB plan: GNS3 VM 5 to 6 GB (routers are inside this), Ubuntu 4 GB, at least 4 GB left for Windows. Report your measured numbers, not these.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Version evidence.</span>
+<div class="cmd"><span class="where">R1</span><pre>show version</pre><button type="button">Copy</button></div></div></li>
+<li><input type="checkbox"><div><span class="t">Reboot check on one router.</span> Reboot R2 only, then check the configuration is still there and the interface names are still eth0 and eth1.
+<div class="cmd"><span class="where">R2</span><pre>reboot
+show interfaces
+show isis neighbor</pre><button type="button">Copy</button></div>
+<div class="bad"><b>If the names came back as e2 and so on</b> use the rename fix from phase 3, then <code>configure</code>, <code>commit</code>. Write this finding down: the configuration persisted, but the interface naming did not.</div></div></li>
+</ol>
+</div></details>
+
+<!-- ============ PHASE 11 ============ -->
+<details class="phase" data-phase="11"><summary><span class="tag">PHASE 11</span><h2>Optional: SNMP monitoring (7 marks)</h2><span class="day">Wed night</span><span class="prog"></span></summary><div class="body">
+<p><b>Only start this if phases 1 to 10 are finished and saved.</b> The brief says a feature that cannot be demonstrated live earns nothing, so do not start it without time to rehearse it. It needs two routers answering SNMP, interface state, changing counters, and a real link-down event.</p>
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">Turn on SNMP on R1 and R2.</span>
+<div class="cmd"><span class="where">R1, R2</span><pre>configure
+set service snmp community GA84lab authorization ro
+set service snmp community GA84lab client 192.168.84.10
+commit
+save
+exit</pre><button type="button">Copy</button></div>
+<div class="note">If a line is rejected, type <code>set service snmp community GA84lab ?</code> to see the accepted words on your release, and send me the output.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Give R2 a way back to Ubuntu.</span>
+<div class="cmd"><span class="where">R2</span><pre>configure
+set protocols static route 192.168.84.0/24 next-hop 10.84.0.1
+commit
+save
+exit</pre><button type="button">Copy</button></div>
+<div class="note">Ubuntu also needs a route to the core (10.84.0.0/24 via 192.168.84.11), as a netplan route on enp0s8. Send me your netplan output and I will give the exact line.</div></div></li>
+<li><input type="checkbox"><div><span class="t">Query from Ubuntu.</span> Install the tool first with <code>sudo apt install -y snmp</code>.
+<div class="cmd"><span class="where">UBUNTU</span><pre>snmpwalk -v2c -c GA84lab 192.168.84.11 1.3.6.1.2.1.2.2.1.2
+snmpwalk -v2c -c GA84lab 10.84.0.202 1.3.6.1.2.1.2.2.1.2</pre><button type="button">Copy</button></div>
+The first list maps each interface index to its name. Do not assume index 2 is eth2. Then read status and counters for the index you found:
+<div class="cmd"><span class="where">UBUNTU</span><pre>snmpwalk -v2c -c GA84lab 192.168.84.11 1.3.6.1.2.1.2.2.1.8
+snmpwalk -v2c -c GA84lab 192.168.84.11 1.3.6.1.2.1.31.1.1.1.6
+snmpwalk -v2c -c GA84lab 192.168.84.11 1.3.6.1.2.1.31.1.1.1.10</pre><button type="button">Copy</button></div>
+Run it twice with some pings in between to show the counters changing, then repeat the phase 9 link-down and show the status value change. SNMP is plain text: keep it on this isolated lab only.</div></li>
+</ol>
+</div></details>
+
+<!-- ============ PHASE 12 ============ -->
+<details class="phase" data-phase="12"><summary><span class="tag">PHASE 12</span><h2>The report (use the lecturer's template)</h2><span class="day">Thu</span><span class="prog"></span></summary><div class="body">
+<div class="bad"><b>Read this</b> The template says long, polished, AI-written text is heavily penalised and fabricated evidence earns nothing. Write short paragraphs in your own words. Use the prompts below as a checklist of what to cover, not as sentences to copy. Declare any AI help truthfully in the declaration.</div>
+<p>Main report about 6 to 8 pages. The template sections must stay in this order. Replace every placeholder, fill in your name, student number, code <b>84</b> and the date. Leave the examiner area blank.</p>
+<div class="tw"><table>
+<tr><th>Figure</th><th>Put here</th><th>Your discussion must say</th></tr>
+<tr><td>Figure 1 (Indicator 1)</td><td>Architecture: host, VirtualBox, GNS3 VM, routers, Ubuntu/ODL, management LAN. Your own diagram or labelled screenshot, plus E01 to E03.</td><td>What each part does, the 16 GB limit and how you used it, what could go wrong, and what the evidence does not prove.</td></tr>
+<tr><td>Figure 2 (Indicator 2)</td><td>Labelled topology with the 84 addressing table</td><td>Why this layout (a second path exists for recovery), why /30 links, unique loopbacks, one alternative you considered (for example Desktop versus Server Ubuntu, or a different RAM split) and why you chose yours.</td></tr>
+<tr><td>Figure 3 (Indicator 3)</td><td>IS-IS neighbours, routes, loopback pings</td><td>What each output shows, how the neighbour counts match the plan, and any problem you hit and fixed (for example the renamed interfaces).</td></tr>
+<tr><td>Figure 4 (Indicator 3)</td><td>Before, during, after the link failure</td><td>Your prediction versus what happened, the observed path, any loss or delay and the reason, how BGP behaved, how many runs you did.</td></tr>
+<tr><td>Figure 5 (Indicator 4)</td><td>Ping to ODL, RESTCONF, ESTAB on 1790, BGP Established, prefix in ODL RIB</td><td>What the BGP state means, why R1 initiates and ODL is passive, why iBGP, what is in the RIB, any incomplete part.</td></tr>
+<tr><td>Figure 6 on</td><td>Only advanced features you actually demonstrated</td><td>What it does, version, the steps, expected versus observed, how to repeat it in class. Say plainly what is not done.</td></tr>
+<tr><td>Conclusion</td><td></td><td>Did you meet the success criteria you set, the main limitation, one improvement based on evidence.</td></tr>
+</table></div>
+<h3>Indicator 1 text should state</h3>
+<p>The problem in your own words, the objectives, the 16 GB and two-week limits, the core requirements, and measurable success criteria such as: four IS-IS neighbours as planned, all loopbacks reachable, BGP Established, route in ODL, recovery after the failure.</p>
+<h3>AI declaration</h3>
+<p>Tick what applies honestly (theory, planning, commands, troubleshooting, test design, wording). Name the tool, say which sections, and tick the verification box only if you checked everything against your own results.</p>
+</div></details>
+
+<!-- ============ PHASE 13 ============ -->
+<details class="phase" data-phase="13"><summary><span class="tag">PHASE 13</span><h2>Demo day (Friday)</h2><span class="day">Fri</span><span class="prog"></span></summary><div class="body">
+<ol class="steps">
+<li><input type="checkbox"><div><span class="t">Start in this order, with a few minutes between.</span> GNS3 (it starts the GNS3 VM, wait for green). Routers one by one. Ubuntu VM. Then Karaf (<code>./bin/start</code>) and wait 2 to 3 minutes.</div></li>
+<li><input type="checkbox"><div><span class="t">Run the health checks before the assessor arrives.</span>
+<div class="cmd"><span class="where">R1</span><pre>show isis neighbor
+show ip bgp summary
+ping 192.168.84.10 count 3</pre><button type="button">Copy</button></div>
+<div class="cmd"><span class="where">UBUNTU</span><pre>cd ~/bgp-lab
+export ODL='http://192.168.84.10:8181'
+export AUTH='admin:admin'
+sudo ss -ltnp | grep -E ':8181|:1790'</pre><button type="button">Copy</button></div>
+If a router's interfaces came up as e2, e3, use the rename fix in phase 3. If 1790 is not listening, restart the bundles as in phase 7.</div></li>
+<li><input type="checkbox"><div><span class="t">Demo order (from the brief).</span> 1. The GNS3 topology and the VM list with RAM. 2. IS-IS neighbours and routing table, loopback ping and traceroute. 3. RESTCONF response. 4. BGP Established and the prefix in the ODL RIB. 5. The link failure: show the working route, disable the link, show the new route, restore. 6. Any extra feature, live.</div></li>
+<li><input type="checkbox"><div><span class="t">Be ready to answer.</span> Who starts the BGP TCP connection and why port 1790. Why iBGP. What IS-IS does versus what BGP does. What your prediction was and what actually happened in the failure test. Why a neighbour might drop. What you did when something failed.</div></li>
+</ol>
+</div></details>
+
+<!-- ============ TROUBLESHOOTING ============ -->
+<details class="phase" data-phase="14"><summary><span class="tag">FIXES</span><h2>If something goes wrong</h2><span class="day"></span><span class="prog"></span></summary><div class="body">
+<div class="tw"><table>
+<tr><th>What you see</th><th>Likely cause and fix</th></tr>
+<tr><td>Router console blank</td><td>Wait 2 minutes for boot, then press Enter.</td></tr>
+<tr><td>Interfaces called e2, e3...</td><td>Rename them (phase 3), then <code>configure</code>, <code>commit</code>.</td></tr>
+<tr><td>Router ping never stops</td><td>You left out <code>count 4</code>. Press Ctrl+C.</td></tr>
+<tr><td><code>ping -c 2</code> invalid on VyOS</td><td>VyOS uses <code>ping X count 2</code>.</td></tr>
+<tr><td>Commit fails</td><td>Photograph the error. Do not save. Often a wrong interface name.</td></tr>
+<tr><td>No IS-IS neighbour</td><td>Cable ends, addresses, interface listed under isis, unique NETs.</td></tr>
+<tr><td>BGP Active or Connect</td><td>Ping, port 1790 listening, R1's port, neighbour IP, AS 65002 on both sides.</td></tr>
+<tr><td>curl timed out or URL malformed</td><td>You are in a new tab. Run the two <code>export</code> lines again, with 192.168.84.10.</td></tr>
+<tr><td>Port 1790 not listening</td><td>Restart the BGP bundles (phase 7), recheck.</td></tr>
+<tr><td>Feature list empty in Karaf</td><td><code>./bin/stop</code>, <code>mv data data.old</code>, <code>./bin/start</code>, reinstall features.</td></tr>
+<tr><td>Terminal shows <code>&gt;</code> and waits</td><td>An open quote. Ctrl+C, <code>clear</code>, paste again.</td></tr>
+<tr><td>apt update fails on port 80</td><td>Sources must use https (already done).</td></tr>
+<tr><td>GNS3 says another copy is running</td><td>End GNS3 tasks in Task Manager and restart it.</td></tr>
+</table></div>
+<p>For anything else, photograph the whole screen including the command you typed, and tell me the phase and step.</p>
+</div></details>
+</div>
+
+
+<div class="panel">
+<h3 style="margin-top:0">Portfolio attribution</h3>
+<p><b>Primary author and implementer:</b> Nare Mashiachidi. Claude AI was used for approximately 10% of planning, troubleshooting suggestions and documentation support. Technical configurations and results were implemented and verified by Nare Mashiachidi.</p>
+</div>
+
+<script>
+(function(){
+  var KEY="ga1-s84-runbook-v1";
+  var state={};
+  function load(){try{state=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){state={}}}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+  load();
+
+  var boxes=[].slice.call(document.querySelectorAll('ol.steps input[type=checkbox]'));
+  boxes.forEach(function(b,i){
+    b.id="s"+i;
+    if(state[b.id]) b.checked=true;
+    b.addEventListener('change',function(){state[b.id]=b.checked; if(!b.checked) delete state[b.id]; save(); count();});
+  });
+  function count(){
+    var done=0;
+    document.querySelectorAll('details.phase').forEach(function(d){
+      var bs=d.querySelectorAll('ol.steps input[type=checkbox]');
+      var n=0; bs.forEach(function(x){if(x.checked)n++});
+      var p=d.querySelector('.prog'); if(p) p.textContent=bs.length? n+"/"+bs.length : "";
+      done+=n;
+    });
+    document.getElementById('total').textContent=done+" of "+boxes.length+" steps done";
+  }
+  count();
+
+  document.querySelectorAll('.cmd button').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var pre=btn.parentNode.querySelector('pre'); var text=pre.textContent;
+      function ok(){var o=btn.textContent;btn.textContent="Copied";setTimeout(function(){btn.textContent=o},1200)}
+      function fallback(){
+        var r=document.createRange(); r.selectNodeContents(pre);
+        var s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        try{document.execCommand('copy'); ok();}catch(e){btn.textContent="Select and copy"}
+      }
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(ok,fallback)}else{fallback()}
+    });
+  });
+
+  document.getElementById('openAll').onclick=function(){document.querySelectorAll('details.phase').forEach(function(d){d.open=true})};
+  document.getElementById('closeAll').onclick=function(){document.querySelectorAll('details.phase').forEach(function(d){d.open=false})};
+  document.getElementById('resetAll').onclick=function(){state={};save();boxes.forEach(function(b){b.checked=false});count()};
+})();
+</script>
